@@ -53,6 +53,29 @@ def mcp_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         )
 
 
+EXPECTED_TOOLS = {
+    "add_app",
+    "add_competitor",
+    "add_keywords",
+    "export_fastlane",
+    "get_app_summary",
+    "get_audit",
+    "get_competitor_matrix",
+    "get_keyword_rankings",
+    "get_listing_coverage",
+    "get_opportunities",
+    "get_storefront_overview",
+    "list_apps",
+    "list_storefronts",
+    "mark_competitor_name",
+    "refresh_competitor_ranks",
+    "refresh_popularity",
+    "run_checks",
+    "start_audit",
+    "stop_tracking_keywords",
+}
+
+
 def test_mcp_queries_are_read_only_database_views(mcp_database: None) -> None:
     apps = mcp_queries.list_apps()
     assert apps["count"] == 1
@@ -77,17 +100,7 @@ async def test_streamable_http_mcp_endpoint_exposes_tools(mcp_database: None) ->
         ):
             await client.initialize()
             tools = await client.list_tools()
-            assert {tool.name for tool in tools.tools} == {
-                "add_app",
-                "add_keywords",
-                "get_app_summary",
-                "get_keyword_rankings",
-                "get_listing_coverage",
-                "list_apps",
-                "list_storefronts",
-                "run_checks",
-                "stop_tracking_keywords",
-            }
+            assert {tool.name for tool in tools.tools} == EXPECTED_TOOLS
             result = await client.call_tool("list_apps", {})
             assert result.isError is False
             assert result.structuredContent is not None

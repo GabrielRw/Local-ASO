@@ -53,11 +53,9 @@ from local_aso_tracker.models import (
     Storefront,
     TrackingTarget,
 )
-from local_aso_tracker.reports.fastlane import export_fastlane_metadata
+from local_aso_tracker.reports.fastlane import export_fastlane_for_app
 from local_aso_tracker.repositories.audits import (
-    active_audit_run,
     audit_dashboard_payload,
-    create_audit_run,
     get_audit_run,
 )
 from local_aso_tracker.repositories.data import (
@@ -116,7 +114,7 @@ from local_aso_tracker.services.apple_ads import (
     select_account,
     sync_apple_ads,
 )
-from local_aso_tracker.services.audits import AuditWorker
+from local_aso_tracker.services.audits import AuditWorker, queue_audit
 from local_aso_tracker.services.automatic_sync import AutomaticSyncWorker
 from local_aso_tracker.services.checks import run_checks
 from local_aso_tracker.services.competitors import (
@@ -533,60 +531,14 @@ class DashboardService:
             raise ValueError("audits are available per country only")
         device = validate_device(str(body.get("device", "iphone")))
         country = validate_country_code(str(body.get("country", "us")))
-        settings = load_settings()
-        requested_provider = validate_provider_id(
-            str(body.get("provider") or settings.agent_provider)
+        queued = queue_audit(
+            app_id,
+            country=country,
+            device=device,
+            provider=str(body["provider"]) if body.get("provider") else None,
+            worker=self.audit_worker,
         )
-        providers = {
-            item.id: item.available
-            for item in provider_status(
-                codex_path=settings.agent_codex_path,
-                claude_path=settings.agent_claude_path,
-            )
-        }
-        if requested_provider != "auto" and not providers.get(requested_provider, False):
-            raise ValueError(f"{requested_provider} is not installed or not available on this Mac")
-        if requested_provider == "auto" and not any(providers.values()):
-            raise ValueError(
-                "Install the Claude, Codex, Gemini, or OpenCode CLI, or run Ollama, before "
-                "running an audit"
-            )
-        with session_scope() as session:
-            app = session.scalar(select(App).where(App.apple_app_id == app_id))
-            if app is None:
-                raise ValueError(f"unknown app ID: {app_id}")
-            if not app.active:
-                raise ValueError("choose an active app before running an audit")
-            active_countries = list(
-                session.scalars(
-                    select(Storefront.country_code)
-                    .where(Storefront.active.is_(True))
-                    .order_by(Storefront.country_code)
-                )
-            )
-            if country not in active_countries:
-                raise ValueError(f"unknown active country: {country}")
-            existing = active_audit_run(
-                session,
-                app_id=app.id,
-                device=device,
-                country_code=country,
-            )
-            if existing is not None:
-                return self.audit(app_id, existing.id, country, device)
-            countries = [country]
-            run = create_audit_run(
-                session,
-                app_id=app.id,
-                scope=scope,
-                country_code=country,
-                device=device,
-                provider=requested_provider,
-                country_codes=countries,
-            )
-            run_id = run.id
-        self.audit_worker.start(run_id)
-        return self.audit(app_id, run_id, country, device)
+        return self.audit(app_id, queued.run_id, country, device)
 
     def cancel_audit(self, body: dict[str, Any]) -> dict[str, object]:
         run_id = int(body["runId"])
@@ -1243,21 +1195,9 @@ class DashboardService:
     def export_fastlane(self, body: dict[str, Any]) -> dict[str, object]:
         """Write a fastlane metadata folder under the local exports directory only."""
 
-        app_id = int(body["appId"])
-        with session_scope() as session:
-            app = session.scalar(select(App).where(App.apple_app_id == app_id))
-            if app is None:
-                raise ValueError(f"unknown app ID: {app_id}")
-            stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-            folder = exports_dir() / "fastlane" / str(app.bundle_id or app.apple_app_id) / stamp
-            result = export_fastlane_metadata(
-                session, app, folder, include_unapproved=bool(body.get("includeUnapproved"))
-            )
-        return {
-            "path": str(result.metadata_dir),
-            "locales": result.locales,
-            "skipped": result.skipped,
-        }
+        return export_fastlane_for_app(
+            int(body["appId"]), include_unapproved=bool(body.get("includeUnapproved"))
+        )
 
     def reveal_export(self, body: dict[str, Any]) -> dict[str, object]:
         """Show an exported folder in Finder; only paths inside the exports folder."""

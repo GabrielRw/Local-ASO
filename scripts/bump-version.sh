@@ -26,7 +26,7 @@ def sub(path: str, pattern: str, replacement: str) -> None:
 sub("pyproject.toml", r'^version = "[^"]+"', f'version = "{version}"')
 sub("src/local_aso_tracker/__init__.py", r'^__version__ = "[^"]+"', f'__version__ = "{version}"')
 sub("desktop/src-tauri/Cargo.toml", r'^version = "[^"]+"', f'version = "{version}"')
-for path in ("desktop/src-tauri/tauri.conf.json", "desktop/package.json"):
+for path in ("desktop/src-tauri/tauri.conf.json", "desktop/package.json", ".claude-plugin/plugin.json"):
     file = root / path
     data = json.loads(file.read_text())
     data["version"] = version

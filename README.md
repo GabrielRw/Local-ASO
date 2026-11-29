@@ -54,7 +54,7 @@
 - 🥊 **Competitor intelligence.** A keyword × app rank matrix, side-by-side public listing comparison, and the Top 5 results for every keyword shown with their App Store icons.
 - 🔬 **Niche research.** Brainstorm keywords for an idea that isn't an app yet and check the field in several countries at once.
 - 🤖 **Bring your own AI, locally.** Claude, Codex, Gemini or OpenCode CLIs, or a model in Ollama. Each runs isolated in an empty folder, with sign-in checks and automatic fallback. The app never calls an AI service itself.
-- 🧩 **Agent-ready.** A built-in MCP server lets Claude, Codex or any MCP client read your rankings and add keywords.
+- 🧩 **Agent-ready.** A Claude Code plugin (MCP server + ASO skill) and an `aso mcp` server for any MCP client: rankings, opportunities, audits, competitors and tracking, with no App Store Connect writes.
 - 📦 **Ship it your way.** Export to fastlane `deliver`, CSV/JSON, or a self-contained offline HTML report.
 
 ## 🆚 Why Local ASO
@@ -185,7 +185,16 @@ uv run aso export fastlane --app-id 123456789 --output ./fastlane
 uv run aso report --output report.html
 ```
 
-While the dashboard runs, MCP clients can connect to `http://127.0.0.1:8766/mcp`. Tools include `get_keyword_rankings`, `get_app_summary`, `get_listing_coverage`, `add_keywords` and `run_checks`. See [Local MCP server](docs/GUIDE.md#local-mcp-server).
+### 🧩 Claude Code plugin
+
+Give Claude Code your rankings, opportunities, audits and competitors, plus a skill that knows ASO:
+
+```text
+/plugin marketplace add GabrielRw/Local-ASO
+/plugin install local-aso@local-aso
+```
+
+Then just ask: *"Which keywords should I work on next?"*, *"Audit my app in France"*, *"Track these 5 keywords in the US and Germany."* Needs [`uv`](https://docs.astral.sh/uv/). Other MCP clients can run `uv run aso mcp` (stdio), or connect to `http://127.0.0.1:8766/mcp` while the dashboard runs. 19 tools, none of which write to App Store Connect. See [Local MCP server](docs/GUIDE.md#local-mcp-server).
 
 ## 📚 Documentation
 

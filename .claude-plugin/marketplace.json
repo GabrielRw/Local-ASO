@@ -1,0 +1,25 @@
+{
+  "name": "local-aso",
+  "owner": {
+    "name": "GabrielRw",
+    "url": "https://github.com/GabrielRw"
+  },
+  "metadata": {
+    "description": "Local ASO: free, local-first App Store Optimization for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "local-aso",
+      "source": "./",
+      "description": "Local ASO's MCP server (ranks, opportunities, audits, competitors, tracking) plus an ASO workflow skill.",
+      "category": "productivity",
+      "tags": [
+        "aso",
+        "app-store",
+        "ios",
+        "marketing",
+        "mcp"
+      ]
+    }
+  ]
+}

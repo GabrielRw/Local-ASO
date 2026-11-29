@@ -165,7 +165,8 @@ def test_every_version_number_matches() -> None:
     tauri = json.loads((ROOT / "desktop/src-tauri/tauri.conf.json").read_text())["version"]
     cargo = tomllib.loads((ROOT / "desktop/src-tauri/Cargo.toml").read_text())["package"]["version"]
     package = json.loads((ROOT / "desktop/package.json").read_text())["version"]
-    assert {pyproject, tauri, cargo, package, __version__} == {__version__}
+    plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["version"]
+    assert {pyproject, tauri, cargo, package, plugin, __version__} == {__version__}
     assert re.fullmatch(r"\d+\.\d+\.\d+", __version__)
 
 

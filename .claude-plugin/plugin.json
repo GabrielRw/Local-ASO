@@ -1,0 +1,33 @@
+{
+  "name": "local-aso",
+  "version": "0.6.0",
+  "description": "App Store Optimization from your own Mac: keyword ranks in 69 markets, Apple Ads popularity, opportunities, audits and competitors, through Local ASO's MCP server and an ASO skill.",
+  "author": {
+    "name": "GabrielRw",
+    "url": "https://github.com/GabrielRw"
+  },
+  "homepage": "https://github.com/GabrielRw/Local-ASO",
+  "repository": "https://github.com/GabrielRw/Local-ASO",
+  "license": "MIT",
+  "keywords": [
+    "aso",
+    "app-store-optimization",
+    "app-store",
+    "ios",
+    "keyword-research",
+    "mcp"
+  ],
+  "mcpServers": {
+    "aso": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--project",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "--quiet",
+        "aso",
+        "mcp"
+      ]
+    }
+  }
+}

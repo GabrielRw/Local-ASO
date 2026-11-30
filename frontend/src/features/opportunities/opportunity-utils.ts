@@ -13,6 +13,8 @@ export interface KeywordGroup {
   /** Its storefronts, the most opportunity left first. */
   markets: Ranking[];
   competitorBrand: boolean;
+  /** A favorite of the app (in every storefront). */
+  favorite: boolean;
   /** Highest Apple popularity over its storefronts. */
   popularity: number | null;
   /** Opportunity summed over its storefronts; null when none has a score. */
@@ -74,6 +76,7 @@ export function groupByKeyword(rows: Ranking[]): KeywordGroup[] {
       keyword: markets[0].keyword,
       markets,
       competitorBrand: markets.some((row) => row.competitorBrand),
+      favorite: markets.some((row) => row.favorite),
       popularity: popularities.length ? Math.max(...popularities) : null,
       total: scores.length ? scores.reduce((sum, value) => sum + value, 0) : null,
       topMarket: (markets[0].opportunity ?? 0) > 0 ? markets[0] : null,
@@ -112,10 +115,11 @@ export function actionPlan(rows: Ranking[], size = LIST_SIZE): ActionPlan {
   };
 }
 
-export type Scope = "all" | "metadata" | "top10" | "top50" | "unranked" | "competitors";
+export type Scope = "all" | "favorites" | "metadata" | "top10" | "top50" | "unranked" | "competitors";
 
 export const SCOPES: { value: Scope; label: string; test: (group: KeywordGroup) => boolean }[] = [
   { value: "all", label: "All keywords", test: () => true },
+  { value: "favorites", label: "Favorites", test: (group) => group.favorite },
   { value: "metadata", label: "For metadata", test: (group) => !group.competitorBrand },
   { value: "top10", label: "In a top 10", test: (group) => group.top10 > 0 },
   { value: "top50", label: "In a top 50", test: (group) => group.top50 > 0 },

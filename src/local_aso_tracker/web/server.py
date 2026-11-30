@@ -68,11 +68,13 @@ from local_aso_tracker.repositories.data import (
     competitor_brand_keys,
     filter_targets_due_for_check,
     get_listing_metadata,
+    inherit_favorite,
     latest_pairs,
     list_targets,
     normalize_keyword,
     save_listing_metadata,
     set_competitor_brand,
+    set_keyword_favorite,
     successful_checks,
 )
 from local_aso_tracker.repositories.keyword_popularity import (
@@ -898,6 +900,8 @@ class DashboardService:
                             target, target_created = add_target(
                                 session, app_id, item.keyword, code, device
                             )
+                            if target_created:
+                                inherit_favorite(session, target)
                             targets_to_check[target.id] = target
                             created += int(target_created)
                             reactivated += int(was_inactive)
@@ -1334,6 +1338,18 @@ class DashboardService:
             set_competitor_brand(session, target, competitor)
             return {"keyword": target.keyword.keyword, "competitorBrand": competitor}
 
+    def mark_favorite(self, body: dict[str, Any]) -> dict[str, object]:
+        """Mark or unmark the target's keyword as a favorite of its app, in every storefront."""
+
+        target_id = int(body["targetId"])
+        favorite = bool(body.get("favorite", True))
+        with session_scope() as session:
+            target = session.get(TrackingTarget, target_id)
+            if target is None:
+                raise ValueError(f"unknown tracking target: {target_id}")
+            changed = set_keyword_favorite(session, target, favorite)
+            return {"keyword": target.keyword.keyword, "favorite": favorite, "targets": changed}
+
     def check(self, body: dict[str, Any]) -> dict[str, object]:
         app_id = int(body["appId"])
         country = str(body["country"]) if body.get("country") else None
@@ -1417,6 +1433,7 @@ class DashboardService:
             "targetId": row.target.id,
             "keyword": row.target.keyword.keyword,
             "competitorBrand": competitor_brand,
+            "favorite": row.target.favorite,
             "country": row.target.storefront.country_code,
             "device": row.target.device,
             "rank": row.latest.rank,
@@ -1670,6 +1687,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 "/api/check": self.service.check,
                 "/api/targets/deactivate": self.service.deactivate_target,
                 "/api/targets/competitor-brand": self.service.mark_competitor_brand,
+                "/api/targets/favorite": self.service.mark_favorite,
                 "/api/onboarding/complete": self.service.finish_onboarding,
                 "/api/settings/agent": self.service.save_agent_provider,
                 "/api/apple-ads/discover": self.service.discover_apple_ads_accounts,

@@ -1,9 +1,10 @@
 import { Fragment, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Lightbulb, Megaphone, Search, Store } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Lightbulb, Megaphone, Search, Star, Store } from "lucide-react";
 import { AppIcon } from "@/components/app-icon";
 import { CompetitorBadge } from "@/components/competitor-badge";
+import { FavoriteToggle } from "@/components/favorite-toggle";
 import { InfoTip, type MetricExplanation } from "@/components/info-tip";
 import { DemandValue, DifficultyValue, OpportunityValue } from "@/components/metric";
 import { Page } from "@/components/page";
@@ -18,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { changeTone } from "@/features/keywords/keyword-utils";
 import { countryFlag, deviceName, rankLabel } from "@/lib/format";
+import { useToggleFavorite } from "@/lib/mutations";
 import { useCurrentBootstrap } from "@/lib/queries";
 import { useSelection } from "@/lib/selection";
 import type { Ranking } from "@/lib/types";
@@ -233,6 +235,9 @@ function GroupItem({
       className="hover:bg-muted focus-visible:ring-ring grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md px-2 py-1.5 text-left focus-visible:ring-2 focus-visible:outline-none"
     >
       <span className="flex min-w-0 items-center gap-2">
+        {group.favorite ? (
+          <Star className="size-3 shrink-0 fill-current text-amber-500" aria-label="Favorite" />
+        ) : null}
         <span className="truncate text-sm font-medium">{group.keyword}</span>
         <StoresPill count={group.markets.length} />
       </span>
@@ -328,6 +333,7 @@ function KeywordOverview({
   countryName: (code: string) => string;
   onOpen: (row: Ranking) => void;
 }) {
+  const toggleFavorite = useToggleFavorite();
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState<Scope>("all");
   const [limits, setLimits] = useState<Limits>({});
@@ -478,6 +484,18 @@ function KeywordOverview({
                     >
                       <TableCell className="max-w-72 pl-6">
                         <div className="flex min-w-0 items-center gap-1.5">
+                          <FavoriteToggle
+                            keyword={group.keyword}
+                            favorite={group.favorite}
+                            disabled={toggleFavorite.isPending}
+                            onToggle={() =>
+                              toggleFavorite.mutate({
+                                targetId: group.markets[0].targetId,
+                                keyword: group.keyword,
+                                favorite: group.favorite,
+                              })
+                            }
+                          />
                           <button
                             type="button"
                             onClick={() => toggle(group.keyword)}

@@ -3,6 +3,7 @@ import type { HistoryPoint, Ranking, TopApp } from "@/lib/types";
 import {
   checkedWithinDay,
   dailyKeywordSnapshots,
+  favoritesFirst,
   localDateKey,
   losingTo,
   reducedStorefronts,
@@ -17,6 +18,7 @@ function row(patch: Partial<Ranking>): Ranking {
     targetId: 1,
     keyword: "kw",
     competitorBrand: false,
+    favorite: false,
     country: "us",
     device: "iphone",
     rank: null,
@@ -236,5 +238,21 @@ describe("sortRankings by signal", () => {
       row({ targetId: 3, keyword: "c", signal: null }),
     ];
     expect(sortRankings(rows, "signal", "asc").map((item) => item.keyword)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("favoritesFirst", () => {
+  it("lists favorites first and keeps the sort within each part", () => {
+    const rows = sortRankings(
+      [
+        row({ targetId: 1, keyword: "a", rank: 1, found: true }),
+        row({ targetId: 2, keyword: "b", rank: 40, found: true, favorite: true }),
+        row({ targetId: 3, keyword: "c", rank: 5, found: true }),
+        row({ targetId: 4, keyword: "d", rank: 90, found: true, favorite: true }),
+      ],
+      "rank",
+      "asc",
+    );
+    expect(favoritesFirst(rows).map((item) => item.keyword)).toEqual(["b", "d", "a", "c"]);
   });
 });

@@ -19,6 +19,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy import (
     Date as SADate,
@@ -233,6 +234,9 @@ class TrackingTarget(Base):
             "app_id", "keyword_id", "storefront_id", "device", name="uq_tracking_target"
         ),
     )
+    # Don't fetch server defaults (``favorite``) back on insert: the column stays out of
+    # inserts entirely, like an older schema expects.
+    __mapper_args__ = {"eager_defaults": False}  # noqa: RUF012 (SQLAlchemy reads it)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     app_id: Mapped[int] = mapped_column(ForeignKey("apps.id"), index=True)
@@ -240,6 +244,11 @@ class TrackingTarget(Base):
     storefront_id: Mapped[int] = mapped_column(ForeignKey("storefronts.id"), index=True)
     device: Mapped[str] = mapped_column(String(10), default="iphone", index=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    # A keyword the app focuses on: listed first in the rankings, whatever its rank. Set on
+    # every storefront and device of the app's keyword together (``set_keyword_favorite``).
+    # Deferred, with only a server default: inserts and plain loads leave it out, so code that
+    # works on an older schema (migration tests) is unaffected; active-target queries load it.
+    favorite: Mapped[bool] = mapped_column(Boolean, server_default=false(), deferred=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     app: Mapped[App] = relationship(back_populates="targets")

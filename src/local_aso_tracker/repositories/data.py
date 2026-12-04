@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy import Select, func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, selectinload, undefer
 
 from local_aso_tracker.config import validate_country_code, validate_device
 from local_aso_tracker.models import (
@@ -156,7 +156,16 @@ def add_target(
     keyword: str,
     country: str,
     device: str = "iphone",
+    *,
+    inherit_favorites: bool = True,
 ) -> tuple[TrackingTarget, bool]:
+    """Track a keyword in one storefront and device; ``(target, created)``.
+
+    A new target inherits the keyword's favorite mark from the app's other storefronts, so
+    the dashboard, CLI and MCP tools all behave alike. Seeding skips it: it may run on an
+    older schema without the column, and a fresh seed has no favorites anyway.
+    """
+
     app, key, store = resolve_entities(session, apple_id, keyword, country)
     normalized_device = validate_device(device)
     existing = session.scalar(
@@ -174,6 +183,8 @@ def add_target(
     target = TrackingTarget(app=app, keyword=key, storefront=store, device=normalized_device)
     session.add(target)
     session.flush()
+    if inherit_favorites:
+        inherit_favorite(session, target)
     return target, True
 
 
@@ -188,7 +199,9 @@ def seed_targets(session: Session, apple_id: int = 6771773264) -> int:
     created = 0
     for key in keywords:
         for country in countries:
-            _, was_created = add_target(session, apple_id, key.keyword, country.country_code)
+            _, was_created = add_target(
+                session, apple_id, key.keyword, country.country_code, inherit_favorites=False
+            )
             created += int(was_created)
     return created
 
@@ -287,7 +300,7 @@ def target_query(
             App.active.is_(True),
             Keyword.active.is_(True),
             Storefront.active.is_(True),
-        )
+        ).options(undefer(TrackingTarget.favorite))
     if apple_id is not None:
         query = query.where(TrackingTarget.app.has(apple_app_id=apple_id))
     if country is not None:
@@ -381,6 +394,39 @@ def latest_pairs(
         target_id: (items[-1], items[-2] if len(items) > 1 else None)
         for target_id, items in grouped.items()
     }
+
+
+def inherit_favorite(session: Session, target: TrackingTarget) -> None:
+    """A favorite is per app and keyword: a storefront added later is a favorite too."""
+
+    target.favorite = (
+        session.scalar(
+            select(TrackingTarget.id).where(
+                TrackingTarget.app_id == target.app_id,
+                TrackingTarget.keyword_id == target.keyword_id,
+                TrackingTarget.id != target.id,
+                TrackingTarget.favorite.is_(True),
+            )
+        )
+        is not None
+    )
+
+
+def set_keyword_favorite(session: Session, target: TrackingTarget, favorite: bool) -> int:
+    """Mark or unmark the target's keyword as a favorite of its app, in every storefront and
+    device (tracked or not). Returns how many targets carry the keyword."""
+
+    siblings = list(
+        session.scalars(
+            select(TrackingTarget).where(
+                TrackingTarget.app_id == target.app_id,
+                TrackingTarget.keyword_id == target.keyword_id,
+            )
+        )
+    )
+    for sibling in siblings:
+        sibling.favorite = favorite
+    return len(siblings)
 
 
 def competitor_brand_keys(session: Session, app_ids: Iterable[int]) -> set[tuple[int, str]]:

@@ -23,6 +23,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiPost } from "@/lib/api";
 import { countryFlag, deviceName } from "@/lib/format";
+import { useToggleFavorite } from "@/lib/mutations";
 import { useCurrentBootstrap, useInvalidate } from "@/lib/queries";
 import { useSelection } from "@/lib/selection";
 import type { Ranking, TopApp } from "@/lib/types";
@@ -31,6 +32,7 @@ import { KeywordHistoryCard, LosingToCard, OverallRankCard } from "./history-car
 import {
   checkedWithinDay,
   dailyKeywordSnapshots,
+  favoritesFirst,
   losingTo,
   sortRankings,
   storefrontSummaries,
@@ -93,7 +95,7 @@ export function KeywordsPage() {
   const visibleRows = useMemo(() => {
     const needle = filter.trim().toLocaleLowerCase();
     const filtered = needle ? marketRows.filter((row) => row.keyword.toLocaleLowerCase().includes(needle)) : marketRows;
-    return sortRankings(filtered, sort.field, sort.direction);
+    return favoritesFirst(sortRankings(filtered, sort.field, sort.direction));
   }, [marketRows, filter, sort]);
   const snapshots = useMemo(
     () => dailyKeywordSnapshots(data?.history ?? [], country, device),
@@ -202,6 +204,8 @@ export function KeywordsPage() {
     onError: (error) => toast.error(error.message),
     onSettled: () => setPendingStop(null),
   });
+
+  const toggleFavorite = useToggleFavorite();
 
   const markCompetitor = useMutation({
     mutationFn: (row: Ranking) =>
@@ -376,7 +380,8 @@ export function KeywordsPage() {
                   addingCompetitor={addCompetitor.isPending}
                   onStopTracking={setPendingStop}
                   onToggleCompetitor={(row) => markCompetitor.mutate(row)}
-                  busy={running || stopTracking.isPending || markCompetitor.isPending}
+                  onToggleFavorite={(row) => toggleFavorite.mutate(row)}
+                  busy={running || stopTracking.isPending || markCompetitor.isPending || toggleFavorite.isPending}
                   showOpportunity={appleAdsPopularity}
                 />
               ) : (

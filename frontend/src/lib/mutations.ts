@@ -29,6 +29,22 @@ export function describeAddKeywords(result: AddKeywordsResult): string {
   return parts.join(" · ");
 }
 
+/** Add or remove a keyword from the app's favorites, in every storefront at once. */
+export function useToggleFavorite() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (row: { targetId: number; keyword: string; favorite: boolean }) =>
+      apiPost("/api/targets/favorite", { targetId: row.targetId, favorite: !row.favorite }),
+    onSuccess: async (_result, row) => {
+      toast.success(
+        row.favorite ? `“${row.keyword}” removed from favorites.` : `“${row.keyword}” added to favorites, in every storefront.`,
+      );
+      await invalidate.bootstrap();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+}
+
 /** Track keywords in storefronts; the server runs the first Apple check right away. */
 export function useTrackKeywords() {
   const invalidate = useInvalidate();

@@ -461,3 +461,67 @@ def test_dashboard_marks_a_competitor_brand_in_every_storefront(
 
     with pytest.raises(ValueError, match="unknown tracking target"):
         dashboard.mark_competitor_brand({"targetId": 999_999})
+
+
+def test_dashboard_marks_a_favorite_keyword_in_every_storefront(
+    dashboard: DashboardService,
+) -> None:
+    dashboard.add_keyword_targets(
+        {"appId": 6771773264, "keyword": "moon signs", "countries": ["us", "fr"]}
+    )
+    with session_scope() as session:
+        target_id = list_targets(session, apple_id=6771773264, keyword="moon signs", country="us")[
+            0
+        ].id
+
+    def favorites() -> dict[tuple[str, str], bool]:
+        payload = dashboard.bootstrap(6771773264, "us")
+        return {
+            (row["keyword"], row["country"]): row["favorite"]
+            for row in payload["rankings"]  # type: ignore[union-attr]
+            if row["device"] == "iphone"
+        }
+
+    assert favorites()[("moon signs", "us")] is False
+    result = dashboard.mark_favorite({"targetId": target_id, "favorite": True})
+    assert result == {"keyword": "moon signs", "favorite": True, "targets": 2}
+    after = favorites()
+    # One mark covers the keyword in every storefront, and only that keyword.
+    assert after[("moon signs", "us")] is True
+    assert after[("moon signs", "fr")] is True
+    assert after[("learn astrology", "us")] is False
+
+    # A storefront added later is a favorite too.
+    dashboard.add_keyword_targets(
+        {"appId": 6771773264, "keyword": "moon signs", "countries": ["gb"]}
+    )
+    assert favorites()[("moon signs", "gb")] is True
+
+    dashboard.mark_favorite({"targetId": target_id, "favorite": False})
+    assert not any(value for (keyword, _), value in favorites().items() if keyword == "moon signs")
+
+    with pytest.raises(ValueError, match="unknown tracking target"):
+        dashboard.mark_favorite({"targetId": 999_999})
+
+
+def test_keywords_added_outside_the_dashboard_inherit_the_favorite(
+    dashboard: DashboardService,
+) -> None:
+    from local_aso_tracker.services import mcp_actions
+
+    dashboard.add_keyword_targets(
+        {"appId": 6771773264, "keyword": "moon phases", "countries": ["us"]}
+    )
+    with session_scope() as session:
+        target_id = list_targets(session, apple_id=6771773264, keyword="moon phases", country="us")[
+            0
+        ].id
+    dashboard.mark_favorite({"targetId": target_id, "favorite": True})
+
+    # The MCP tool (and the CLI) go through the same add_target, so the mark carries over.
+    mcp_actions.add_keywords(6771773264, ["moon phases"], ["fr"], check_now=False)
+    with session_scope() as session:
+        added = list_targets(
+            session, apple_id=6771773264, keyword="moon phases", country="fr", active_only=True
+        )[0]
+        assert added.favorite is True

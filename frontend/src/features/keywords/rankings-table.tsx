@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, LoaderCircle, Plus, Star, Swords, X } from "lucide-react";
 import { AppIcon } from "@/components/app-icon";
 import { CompetitorBadge } from "@/components/competitor-badge";
+import { FavoriteToggle } from "@/components/favorite-toggle";
 import { InfoTip } from "@/components/info-tip";
 import { DemandValue, DifficultyValue, OpportunityValue } from "@/components/metric";
 import { Button } from "@/components/ui/button";
@@ -188,6 +189,7 @@ export function RankingsTable({
   addingCompetitor,
   onStopTracking,
   onToggleCompetitor,
+  onToggleFavorite,
   busy,
   showOpportunity,
 }: {
@@ -205,6 +207,7 @@ export function RankingsTable({
   addingCompetitor: boolean;
   onStopTracking: (row: Ranking) => void;
   onToggleCompetitor: (row: Ranking) => void;
+  onToggleFavorite: (row: Ranking) => void;
   busy: boolean;
 }) {
   const head = { sort, onSort };
@@ -237,6 +240,12 @@ export function RankingsTable({
             <TableRow key={row.targetId} data-state={selected ? "selected" : undefined}>
               <TableCell className="max-w-64 pl-6">
                 <div className="flex min-w-0 items-center gap-2">
+                  <FavoriteToggle
+                    keyword={row.keyword}
+                    favorite={row.favorite}
+                    disabled={busy}
+                    onToggle={() => onToggleFavorite(row)}
+                  />
                   <button
                     type="button"
                     aria-pressed={selected}

@@ -68,7 +68,6 @@ from local_aso_tracker.repositories.data import (
     competitor_brand_keys,
     filter_targets_due_for_check,
     get_listing_metadata,
-    inherit_favorite,
     latest_pairs,
     list_targets,
     normalize_keyword,
@@ -900,8 +899,6 @@ class DashboardService:
                             target, target_created = add_target(
                                 session, app_id, item.keyword, code, device
                             )
-                            if target_created:
-                                inherit_favorite(session, target)
                             targets_to_check[target.id] = target
                             created += int(target_created)
                             reactivated += int(was_inactive)

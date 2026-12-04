@@ -502,3 +502,26 @@ def test_dashboard_marks_a_favorite_keyword_in_every_storefront(
 
     with pytest.raises(ValueError, match="unknown tracking target"):
         dashboard.mark_favorite({"targetId": 999_999})
+
+
+def test_keywords_added_outside_the_dashboard_inherit_the_favorite(
+    dashboard: DashboardService,
+) -> None:
+    from local_aso_tracker.services import mcp_actions
+
+    dashboard.add_keyword_targets(
+        {"appId": 6771773264, "keyword": "moon phases", "countries": ["us"]}
+    )
+    with session_scope() as session:
+        target_id = list_targets(session, apple_id=6771773264, keyword="moon phases", country="us")[
+            0
+        ].id
+    dashboard.mark_favorite({"targetId": target_id, "favorite": True})
+
+    # The MCP tool (and the CLI) go through the same add_target, so the mark carries over.
+    mcp_actions.add_keywords(6771773264, ["moon phases"], ["fr"], check_now=False)
+    with session_scope() as session:
+        added = list_targets(
+            session, apple_id=6771773264, keyword="moon phases", country="fr", active_only=True
+        )[0]
+        assert added.favorite is True

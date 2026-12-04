@@ -156,7 +156,16 @@ def add_target(
     keyword: str,
     country: str,
     device: str = "iphone",
+    *,
+    inherit_favorites: bool = True,
 ) -> tuple[TrackingTarget, bool]:
+    """Track a keyword in one storefront and device; ``(target, created)``.
+
+    A new target inherits the keyword's favorite mark from the app's other storefronts, so
+    the dashboard, CLI and MCP tools all behave alike. Seeding skips it: it may run on an
+    older schema without the column, and a fresh seed has no favorites anyway.
+    """
+
     app, key, store = resolve_entities(session, apple_id, keyword, country)
     normalized_device = validate_device(device)
     existing = session.scalar(
@@ -174,6 +183,8 @@ def add_target(
     target = TrackingTarget(app=app, keyword=key, storefront=store, device=normalized_device)
     session.add(target)
     session.flush()
+    if inherit_favorites:
+        inherit_favorite(session, target)
     return target, True
 
 
@@ -188,7 +199,9 @@ def seed_targets(session: Session, apple_id: int = 6771773264) -> int:
     created = 0
     for key in keywords:
         for country in countries:
-            _, was_created = add_target(session, apple_id, key.keyword, country.country_code)
+            _, was_created = add_target(
+                session, apple_id, key.keyword, country.country_code, inherit_favorites=False
+            )
             created += int(was_created)
     return created
 

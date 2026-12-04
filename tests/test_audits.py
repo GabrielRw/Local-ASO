@@ -460,7 +460,7 @@ def test_dashboard_start_audit_queues_a_market_scoped_run(
         add_app(session, "Learn Astrology", 6771773264)
         add_storefront(session, "us", "United States")
     monkeypatch.setattr(
-        "local_aso_tracker.web.server.provider_status",
+        "local_aso_tracker.services.agent.provider_status",
         lambda **_kwargs: [
             AgentProvider("codex", "Codex", True),
             AgentProvider("claude", "Claude", True),

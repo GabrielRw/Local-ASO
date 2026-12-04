@@ -2067,3 +2067,74 @@ class AuditWorker:
             with self._lock:
                 self._events.pop(run_id, None)
                 self._threads.pop(run_id, None)
+
+
+@dataclass(frozen=True)
+class QueuedAudit:
+    run_id: int
+    already_running: bool
+
+
+def queue_audit(
+    apple_app_id: int,
+    *,
+    country: str,
+    device: str,
+    provider: str | None,
+    worker: AuditWorker,
+) -> QueuedAudit:
+    """Validate and start one storefront audit, or return the one already running.
+
+    Shared by the dashboard and the MCP server so both apply the same checks.
+    """
+
+    from local_aso_tracker.config import validate_country_code, validate_device
+    from local_aso_tracker.models import App
+    from local_aso_tracker.repositories.audits import active_audit_run, create_audit_run
+    from local_aso_tracker.services.agent import provider_status, validate_provider_id
+
+    normalized_device = validate_device(device)
+    storefront = validate_country_code(country)
+    settings = load_settings()
+    requested = validate_provider_id(str(provider or settings.agent_provider))
+    available = {
+        item.id: item.available
+        for item in provider_status(
+            codex_path=settings.agent_codex_path, claude_path=settings.agent_claude_path
+        )
+    }
+    if requested != "auto" and not available.get(requested, False):
+        raise ValueError(f"{requested} is not installed or not available on this Mac")
+    if requested == "auto" and not any(available.values()):
+        raise ValueError(
+            "Install the Claude, Codex, Gemini, or OpenCode CLI, or run Ollama, before "
+            "running an audit"
+        )
+    with session_scope() as session:
+        app = session.scalar(select(App).where(App.apple_app_id == apple_app_id))
+        if app is None:
+            raise ValueError(f"unknown app ID: {apple_app_id}")
+        if not app.active:
+            raise ValueError("choose an active app before running an audit")
+        active_countries = set(
+            session.scalars(select(Storefront.country_code).where(Storefront.active.is_(True)))
+        )
+        if storefront not in active_countries:
+            raise ValueError(f"unknown active country: {storefront}")
+        existing = active_audit_run(
+            session, app_id=app.id, device=normalized_device, country_code=storefront
+        )
+        if existing is not None:
+            return QueuedAudit(run_id=existing.id, already_running=True)
+        run = create_audit_run(
+            session,
+            app_id=app.id,
+            scope="country",
+            country_code=storefront,
+            device=normalized_device,
+            provider=requested,
+            country_codes=[storefront],
+        )
+        run_id = run.id
+    worker.start(run_id)
+    return QueuedAudit(run_id=run_id, already_running=False)

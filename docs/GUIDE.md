@@ -279,25 +279,39 @@ uv run aso popularity --country us --force
 
 ## Local MCP server
 
-While `aso dashboard` is running, connect a local MCP client to:
+Local ASO's tools are available to AI agents through MCP, in two ways:
 
-```text
-http://127.0.0.1:8766/mcp
-```
+- **Claude Code plugin** (simplest). Install it once:
 
-The server exposes read and controlled action tools backed by the same SQLite database:
+  ```text
+  /plugin marketplace add GabrielRw/Local-ASO
+  /plugin install local-aso@local-aso
+  ```
 
-- `list_apps` lists configured apps and App Store IDs.
-- `list_storefronts` lists supported countries.
-- `get_keyword_rankings` returns current ranks, estimate fields, and Top 5 competitors.
-- `get_app_summary` returns visibility totals plus 7-day and 30-day changes.
-- `get_listing_coverage` analyses saved title, subtitle, and keyword-field metadata.
-- `add_app` adds or restores an app using Apple's public listing lookup.
-- `add_keywords` adds keywords across storefronts and devices, with an optional automatic check.
-- `run_checks` refreshes a bounded selection of active keyword targets.
-- `stop_tracking_keywords` deactivates matching targets while retaining their history.
+  Claude Code starts the server itself (`uv run aso mcp` from the plugin, so [`uv`](https://docs.astral.sh/uv/) must be installed) and adds the **local-aso** skill, which teaches it ASO workflows and how to read the numbers honestly. Ask things like "which keywords should I work on next for my app?" or "audit my app in France". To try a local checkout instead, run `claude --plugin-dir /path/to/Local-ASO`, then `/mcp` to see the `aso` server.
+- **Any MCP client over stdio**: run `uv run aso mcp` from a checkout (it creates the database if needed and prints nothing but the protocol on stdout). Claude Desktop config example:
 
-Action tools update the same SQLite database shown in the dashboard. `add_app`, `add_keywords`, and `run_checks` can contact Apple's public API. Bulk checks are capped at 50 keyword-market-device searches per call; split larger jobs into batches. History deletion is not exposed through MCP. The endpoint binds only to loopback. Dashboard and MCP start together; stop the dashboard process to stop both.
+  ```json
+  {
+    "mcpServers": {
+      "local-aso": {
+        "command": "uv",
+        "args": ["run", "--project", "/path/to/Local-ASO", "--quiet", "aso", "mcp"]
+      }
+    }
+  }
+  ```
+
+- **Over HTTP while the dashboard runs**: `http://127.0.0.1:8766/mcp` (`--no-mcp` disables it, `--mcp-port` moves it).
+
+All three use the same SQLite database as the dashboard and expose the same tools:
+
+| Kind | Tools |
+|---|---|
+| Read | `list_apps`, `list_storefronts`, `get_keyword_rankings`, `get_app_summary`, `get_listing_coverage`, `get_opportunities` (quick wins, big bets, Apple Ads-only competitor names across storefronts), `get_storefront_overview`, `get_competitor_matrix`, `get_audit` |
+| Local actions | `add_app`, `add_keywords`, `run_checks` (capped at 50 searches per call), `stop_tracking_keywords`, `mark_competitor_name`, `add_competitor`, `refresh_competitor_ranks`, `refresh_popularity`, `start_audit` (returns a run ID; poll `get_audit`), `export_fastlane` (writes inside the exports folder) |
+
+Action tools change local data and may call Apple's public search API, the read-only Apple Ads API, or your local AI CLI (audits). **Nothing writes to App Store Connect through MCP**: pushing listings or prices stays in the dashboard, behind its confirmation. History deletion isn't exposed. The HTTP endpoint binds only to loopback.
 
 ## CLI-only first setup
 

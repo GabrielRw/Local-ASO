@@ -299,3 +299,60 @@ def _clean_devices(values: Sequence[str]) -> list[str]:
     if not values:
         raise ValueError("at least one device is required")
     return list(dict.fromkeys(validate_device(value) for value in values))
+
+
+def mark_competitor_name(
+    apple_app_id: int, keyword: str, competitor: bool = True
+) -> dict[str, object]:
+    """Mark (or unmark) a tracked keyword as another app's name: Apple Ads target only.
+
+    App Review guideline 2.3.7 keeps other apps' names out of a listing's metadata. The
+    mark covers every storefront and device where the app tracks the keyword.
+    """
+
+    from local_aso_tracker.repositories.data import set_competitor_brand
+
+    normalized = normalize_keyword(keyword)
+    with session_scope() as session:
+        targets = list_targets(session, apple_id=apple_app_id, active_only=True)
+        match = next(
+            (item for item in targets if item.keyword.normalized_keyword == normalized), None
+        )
+        if match is None:
+            raise ValueError(f"{keyword!r} isn't tracked for app {apple_app_id}")
+        set_competitor_brand(session, match, competitor)
+        return {"keyword": match.keyword.keyword, "competitorName": competitor}
+
+
+def add_competitor(
+    apple_app_id: int, competitor_app_id: int, country: str = "us"
+) -> dict[str, object]:
+    """Add an app to the competitor matrix using Apple's public lookup. Mutates local data."""
+
+    from local_aso_tracker.services.competitors import add_competitor as add_competitor_record
+
+    storefront = validate_country_code(country)
+    settings = load_settings()
+    listing = lookup_listing(
+        competitor_app_id,
+        storefront,
+        timeout=settings.request_timeout,
+        retry_count=settings.retry_count,
+    )
+    return add_competitor_record(
+        primary_app_id=apple_app_id,
+        apple_app_id=competitor_app_id,
+        name=listing.track_name,
+        artwork_url=listing.artwork_url,
+    )
+
+
+def refresh_popularity(country: str | None = None, force: bool = False) -> dict[str, object]:
+    """Fetch Apple Ads popularity for tracked keywords that are missing or older than 7 days."""
+
+    from dataclasses import asdict
+
+    from local_aso_tracker.services.keyword_popularity import refresh_keyword_popularity
+
+    summary = refresh_keyword_popularity(country=country, force=force)
+    return asdict(summary)

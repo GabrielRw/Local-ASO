@@ -137,3 +137,25 @@ def export_fastlane_metadata(
     for locale, (fields, urls) in written.items():
         _write_locale(metadata_dir / locale, fields, urls)
     return FastlaneExport(metadata_dir=metadata_dir, locales=sorted(written), skipped=skipped)
+
+
+def export_fastlane_for_app(
+    apple_app_id: int, *, include_unapproved: bool = False
+) -> dict[str, object]:
+    """Write a timestamped fastlane folder for one app, inside the exports directory only."""
+
+    from datetime import UTC, datetime
+
+    from local_aso_tracker.config import exports_dir
+    from local_aso_tracker.database import session_scope
+
+    with session_scope() as session:
+        app = session.scalar(select(App).where(App.apple_app_id == apple_app_id))
+        if app is None:
+            raise ValueError(f"unknown app ID: {apple_app_id}")
+        stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+        folder = exports_dir() / "fastlane" / str(app.bundle_id or app.apple_app_id) / stamp
+        result = export_fastlane_metadata(
+            session, app, folder, include_unapproved=include_unapproved
+        )
+    return {"path": str(result.metadata_dir), "locales": result.locales, "skipped": result.skipped}

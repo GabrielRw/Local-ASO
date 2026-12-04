@@ -113,6 +113,22 @@ def print_table(table: Table) -> None:
         console.print(table)
 
 
+@app.command("mcp")
+def mcp_stdio() -> None:
+    """Serve Local ASO's tools to an MCP client over stdio (Claude Code plugin, etc.)."""
+
+    import contextlib
+    import sys
+
+    from local_aso_tracker.mcp_server import run_stdio
+
+    # stdout carries the MCP protocol: anything else printed there would corrupt it.
+    with contextlib.redirect_stdout(sys.stderr):
+        write_default_config()
+        run_migrations()
+    run_stdio()
+
+
 @app.command("init")
 def initialize(
     seed: bool = typer.Option(False, "--seed", help="Seed AstroLingo and all initial targets."),

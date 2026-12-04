@@ -10,21 +10,32 @@ import time
 import uvicorn
 from mcp.server.fastmcp import FastMCP
 
-from local_aso_tracker.services import mcp_actions, mcp_queries
+from local_aso_tracker.reports.fastlane import export_fastlane_for_app
+from local_aso_tracker.services import competitors, mcp_actions, mcp_queries, opportunities
+from local_aso_tracker.services.audits import AuditWorker, queue_audit
 
 logger = logging.getLogger(__name__)
+
+
+INSTRUCTIONS = (
+    "Local ASO: the user's own App Store keyword tracker, stored in local SQLite. Start with "
+    "list_apps to get App Store IDs. Ranks are only what Apple returned: rank null / found "
+    "false means outside Apple's result window (show it as >200), never a guess. Popularity "
+    "is Apple Ads' 5-100 score when connected; volume and difficulty estimates are local and "
+    "must be presented as estimates. Opportunity scores exist only with Apple Ads. Actions "
+    "change local tracking data and may call Apple's public search API or the user's local "
+    "AI CLI (audits). Nothing here writes to App Store Connect: pushing listings or prices "
+    "is done in the dashboard, with its confirmation."
+)
 
 
 def create_mcp_server(*, host: str = "127.0.0.1", port: int = 8766) -> FastMCP:
     """Build the local MCP server and register read and action tools."""
 
+    audit_worker = AuditWorker()
     server = FastMCP(
         "Local ASO Tracker",
-        instructions=(
-            "Access and controlled actions for the user's local App Store keyword tracker. "
-            "Data is stored in local SQLite. Actions may update local tracking targets and "
-            "call Apple's public iTunes Search API; no hosted ASO service is used."
-        ),
+        instructions=INSTRUCTIONS,
         host=host,
         port=port,
         streamable_http_path="/mcp",
@@ -137,7 +148,109 @@ def create_mcp_server(*, host: str = "127.0.0.1", port: int = 8766) -> FastMCP:
             devices=devices,
         )
 
+    @server.tool()
+    def get_opportunities(
+        apple_app_id: int, device: str = "iphone", limit: int = 10
+    ) -> dict[str, object]:
+        """Best keywords to work on across every storefront: quick wins (ranked 11-50), big
+        bets (outside the top 50) and competitor names to target with Apple Ads only, each
+        summed over the storefronts where it qualifies. Needs Apple Ads popularity."""
+
+        return opportunities.opportunity_overview(apple_app_id, device, limit)
+
+    @server.tool()
+    def get_storefront_overview(apple_app_id: int, device: str = "iphone") -> dict[str, object]:
+        """Where the app is visible: per storefront, tracked keywords in the top 10, at
+        11-50, at 51+ and not ranked, plus the best-ranked keyword."""
+
+        return opportunities.storefront_overview(apple_app_id, device)
+
+    @server.tool()
+    def get_competitor_matrix(
+        apple_app_id: int, country: str, device: str = "iphone"
+    ) -> dict[str, object]:
+        """Keyword-by-app rank matrix for the app and the competitors added to it."""
+
+        return competitors.competitor_matrix(apple_app_id, country, device)
+
+    @server.tool()
+    def get_audit(
+        apple_app_id: int,
+        country: str | None = None,
+        device: str | None = None,
+        run_id: int | None = None,
+    ) -> dict[str, object]:
+        """Latest audit (or run_id) for a storefront: status, 0-100 score, evidence-backed
+        findings and recommended keywords; latestByCountry lists every storefront's last."""
+
+        return mcp_queries.get_audit(apple_app_id, country, device, run_id)
+
+    @server.tool()
+    def start_audit(
+        apple_app_id: int,
+        country: str,
+        device: str = "iphone",
+        provider: str | None = None,
+    ) -> dict[str, object]:
+        """Start an audit for one storefront with the user's local AI CLI (several minutes).
+        Returns at once; poll get_audit with the run ID until status is success or error.
+        Runs while this MCP server is running."""
+
+        queued = queue_audit(
+            apple_app_id, country=country, device=device, provider=provider, worker=audit_worker
+        )
+        return {
+            "runId": queued.run_id,
+            "alreadyRunning": queued.already_running,
+            "next": "Call get_audit with this run_id every 30-60 seconds until it finishes.",
+        }
+
+    @server.tool()
+    def mark_competitor_name(
+        apple_app_id: int, keyword: str, competitor: bool = True
+    ) -> dict[str, object]:
+        """Mark a tracked keyword as another app's name (or unmark it). App Review guideline
+        2.3.7 keeps competitor names out of metadata, so it becomes an Apple Ads target only."""
+
+        return mcp_actions.mark_competitor_name(apple_app_id, keyword, competitor)
+
+    @server.tool()
+    def add_competitor(
+        apple_app_id: int, competitor_app_id: int, country: str = "us"
+    ) -> dict[str, object]:
+        """Add an app (by App Store ID, e.g. from topApps) to the competitor matrix."""
+
+        return mcp_actions.add_competitor(apple_app_id, competitor_app_id, country)
+
+    @server.tool()
+    def refresh_competitor_ranks(
+        apple_app_id: int, country: str, device: str = "iphone"
+    ) -> dict[str, object]:
+        """Re-check the app's and its competitors' ranks: one Apple search per keyword."""
+
+        return competitors.refresh_competitor_ranks(apple_app_id, country, device)
+
+    @server.tool()
+    def refresh_popularity(country: str | None = None, force: bool = False) -> dict[str, object]:
+        """Fetch Apple Ads search popularity for tracked keywords missing it or older than 7
+        days (read-only Apple Ads; needs it set up in the dashboard)."""
+
+        return mcp_actions.refresh_popularity(country, force)
+
+    @server.tool()
+    def export_fastlane(apple_app_id: int, include_unapproved: bool = False) -> dict[str, object]:
+        """Write a fastlane deliver metadata folder (main listing + approved localizations)
+        under the local exports folder and return its path. Uploads nothing."""
+
+        return export_fastlane_for_app(apple_app_id, include_unapproved=include_unapproved)
+
     return server
+
+
+def run_stdio() -> None:
+    """Serve the MCP tools over stdin/stdout, for Claude Code plugins and other clients."""
+
+    create_mcp_server().run("stdio")
 
 
 class MCPRuntime:

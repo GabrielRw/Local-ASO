@@ -263,3 +263,27 @@ def _iso(value: datetime) -> str:
     if value.tzinfo is None:
         value = value.replace(tzinfo=UTC)
     return value.astimezone(UTC).isoformat()
+
+
+def get_audit(
+    apple_app_id: int,
+    country: str | None = None,
+    device: str | None = None,
+    run_id: int | None = None,
+) -> dict[str, object]:
+    """Latest (or a specific) audit for an app: status, score, findings, keyword ideas."""
+
+    from local_aso_tracker.repositories.audits import audit_dashboard_payload
+
+    with session_scope() as session:
+        app = _app(session, apple_app_id)
+        payload = audit_dashboard_payload(
+            session,
+            app_id=app.id,
+            run_id=run_id,
+            country_code=validate_country_code(country) if country else None,
+            device=validate_device(device) if device else None,
+        )
+    payload["appleAppId"] = apple_app_id
+    payload.pop("appId", None)
+    return payload

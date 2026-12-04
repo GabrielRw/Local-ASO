@@ -38,6 +38,11 @@ export function rankingSortValue(row: Ranking, field: SortField): number | strin
   }
 }
 
+/** Favorites first, whatever the sort; the order within each part is kept. */
+export function favoritesFirst(rows: Ranking[]): Ranking[] {
+  return [...rows.filter((row) => row.favorite), ...rows.filter((row) => !row.favorite)];
+}
+
 /** Sorts a copy: nulls always last (either direction), ties broken by keyword. */
 export function sortRankings(rows: Ranking[], field: SortField, direction: SortDirection): Ranking[] {
   const sign = direction === "desc" ? -1 : 1;

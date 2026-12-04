@@ -72,6 +72,8 @@ export interface Ranking {
   keyword: string;
   /** Marked by the user as another app's name: an Apple Ads target only, in every storefront. */
   competitorBrand: boolean;
+  /** A favorite of the app: listed first, in every storefront. */
+  favorite: boolean;
   country: string;
   device: Device;
   rank: number | null;

@@ -9,6 +9,7 @@ function row(keyword: string, country: string, patch: Partial<Ranking> = {}): Ra
     targetId: nextId++,
     keyword,
     competitorBrand: false,
+    favorite: false,
     country,
     device: "iphone",
     rank: null,
@@ -113,5 +114,16 @@ describe("filterGroups and sortGroups", () => {
     expect(names(sortGroups(groups, "opportunity", "desc"))).toEqual(["bravo", "alpha", "delta", "charlie"]);
     expect(names(sortGroups(groups, "opportunity", "asc"))).toEqual(["delta", "alpha", "bravo", "charlie"]);
     expect(names(sortGroups(groups, "difficulty", "asc"))).toEqual(["alpha", "delta", "bravo", "charlie"]);
+  });
+});
+
+describe("favorites scope", () => {
+  it("keeps the keywords marked as favorites in any of their storefronts", () => {
+    const groups = groupByKeyword([
+      row("focus", "fr", { favorite: true }),
+      row("focus", "de", { favorite: true }),
+      row("pause", "fr"),
+    ]);
+    expect(filterGroups(groups, "favorites", "", {}).map((group) => group.keyword)).toEqual(["focus"]);
   });
 });

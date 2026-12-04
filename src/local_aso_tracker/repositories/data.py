@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy import Select, func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, selectinload, undefer
 
 from local_aso_tracker.config import validate_country_code, validate_device
 from local_aso_tracker.models import (
@@ -287,7 +287,7 @@ def target_query(
             App.active.is_(True),
             Keyword.active.is_(True),
             Storefront.active.is_(True),
-        )
+        ).options(undefer(TrackingTarget.favorite))
     if apple_id is not None:
         query = query.where(TrackingTarget.app.has(apple_app_id=apple_id))
     if country is not None:
@@ -381,6 +381,39 @@ def latest_pairs(
         target_id: (items[-1], items[-2] if len(items) > 1 else None)
         for target_id, items in grouped.items()
     }
+
+
+def inherit_favorite(session: Session, target: TrackingTarget) -> None:
+    """A favorite is per app and keyword: a storefront added later is a favorite too."""
+
+    target.favorite = (
+        session.scalar(
+            select(TrackingTarget.id).where(
+                TrackingTarget.app_id == target.app_id,
+                TrackingTarget.keyword_id == target.keyword_id,
+                TrackingTarget.id != target.id,
+                TrackingTarget.favorite.is_(True),
+            )
+        )
+        is not None
+    )
+
+
+def set_keyword_favorite(session: Session, target: TrackingTarget, favorite: bool) -> int:
+    """Mark or unmark the target's keyword as a favorite of its app, in every storefront and
+    device (tracked or not). Returns how many targets carry the keyword."""
+
+    siblings = list(
+        session.scalars(
+            select(TrackingTarget).where(
+                TrackingTarget.app_id == target.app_id,
+                TrackingTarget.keyword_id == target.keyword_id,
+            )
+        )
+    )
+    for sibling in siblings:
+        sibling.favorite = favorite
+    return len(siblings)
 
 
 def competitor_brand_keys(session: Session, app_ids: Iterable[int]) -> set[tuple[int, str]]:

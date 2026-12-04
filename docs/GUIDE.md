@@ -309,7 +309,7 @@ All three use the same SQLite database as the dashboard and expose the same tool
 | Kind | Tools |
 |---|---|
 | Read | `list_apps`, `list_storefronts`, `get_keyword_rankings`, `get_app_summary`, `get_listing_coverage`, `get_opportunities` (quick wins, big bets, Apple Ads-only competitor names across storefronts), `get_storefront_overview`, `get_competitor_matrix`, `get_audit` |
-| Local actions | `add_app`, `add_keywords`, `run_checks` (capped at 50 searches per call), `stop_tracking_keywords`, `mark_competitor_name`, `add_competitor`, `refresh_competitor_ranks`, `refresh_popularity`, `start_audit` (returns a run ID; poll `get_audit`), `export_fastlane` (writes inside the exports folder) |
+| Local actions | `add_app`, `add_keywords`, `run_checks` (capped at 50 searches per call), `stop_tracking_keywords`, `mark_competitor_name`, `mark_favorite` (listed first in `get_keyword_rankings`), `add_competitor`, `refresh_competitor_ranks`, `refresh_popularity`, `start_audit` (returns a run ID; poll `get_audit`), `export_fastlane` (writes inside the exports folder) |
 
 Action tools change local data and may call Apple's public search API, the read-only Apple Ads API, or your local AI CLI (audits). **Nothing writes to App Store Connect through MCP**: pushing listings or prices stays in the dashboard, behind its confirmation. History deletion isn't exposed. The HTTP endpoint binds only to loopback.
 

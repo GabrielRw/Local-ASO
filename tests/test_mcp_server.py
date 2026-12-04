@@ -68,6 +68,7 @@ EXPECTED_TOOLS = {
     "list_apps",
     "list_storefronts",
     "mark_competitor_name",
+    "mark_favorite",
     "refresh_competitor_ranks",
     "refresh_popularity",
     "run_checks",

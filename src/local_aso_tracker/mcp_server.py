@@ -62,7 +62,8 @@ def create_mcp_server(*, host: str = "127.0.0.1", port: int = 8766) -> FastMCP:
         keyword: str | None = None,
         limit: int = 100,
     ) -> dict[str, object]:
-        """Get latest keyword ranks, rating-based estimates, and Top 5 competitors."""
+        """Get latest keyword ranks (favorites first), rating-based estimates, and Top 5
+        competitors."""
 
         return mcp_queries.get_keyword_rankings(
             apple_app_id,
@@ -213,6 +214,13 @@ def create_mcp_server(*, host: str = "127.0.0.1", port: int = 8766) -> FastMCP:
         2.3.7 keeps competitor names out of metadata, so it becomes an Apple Ads target only."""
 
         return mcp_actions.mark_competitor_name(apple_app_id, keyword, competitor)
+
+    @server.tool()
+    def mark_favorite(apple_app_id: int, keyword: str, favorite: bool = True) -> dict[str, object]:
+        """Star a tracked keyword as a favorite of the app (or unstar it) in every storefront.
+        Favorites come first in get_keyword_rankings and the dashboard. Mutates local data."""
+
+        return mcp_actions.mark_favorite(apple_app_id, keyword, favorite)
 
     @server.tool()
     def add_competitor(

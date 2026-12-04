@@ -324,6 +324,27 @@ def mark_competitor_name(
         return {"keyword": match.keyword.keyword, "competitorName": competitor}
 
 
+def mark_favorite(apple_app_id: int, keyword: str, favorite: bool = True) -> dict[str, object]:
+    """Mark (or unmark) a tracked keyword as a favorite of the app: listed first everywhere.
+
+    The mark covers every storefront and device of the app's keyword, like the dashboard's
+    star, and storefronts added later inherit it.
+    """
+
+    from local_aso_tracker.repositories.data import set_keyword_favorite
+
+    normalized = normalize_keyword(keyword)
+    with session_scope() as session:
+        targets = list_targets(session, apple_id=apple_app_id, active_only=True)
+        match = next(
+            (item for item in targets if item.keyword.normalized_keyword == normalized), None
+        )
+        if match is None:
+            raise ValueError(f"{keyword!r} isn't tracked for app {apple_app_id}")
+        changed = set_keyword_favorite(session, match, favorite)
+        return {"keyword": match.keyword.keyword, "favorite": favorite, "targets": changed}
+
+
 def add_competitor(
     apple_app_id: int, competitor_app_id: int, country: str = "us"
 ) -> dict[str, object]:

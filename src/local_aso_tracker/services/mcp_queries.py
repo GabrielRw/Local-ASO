@@ -94,11 +94,19 @@ def get_keyword_rankings(
             for target in targets
             if (pair := pairs.get(target.id))
         ]
-        rows.sort(key=lambda row: (row.latest.rank is None, row.latest.rank or 10**9))
+        # Favorites first, as in the dashboard, so the limit never cuts them.
+        rows.sort(
+            key=lambda row: (
+                not row.target.favorite,
+                row.latest.rank is None,
+                row.latest.rank or 10**9,
+            )
+        )
         selected = rows[:limit]
         rankings = [
             {
                 "keyword": row.target.keyword.keyword,
+                "favorite": row.target.favorite,
                 "rank": row.latest.rank,
                 "found": row.latest.found,
                 "resultLimit": row.latest.result_limit,

@@ -194,7 +194,7 @@ Give Claude Code your rankings, opportunities, audits and competitors, plus a sk
 /plugin install local-aso@local-aso
 ```
 
-Then just ask: *"Which keywords should I work on next?"*, *"Audit my app in France"*, *"Track these 5 keywords in the US and Germany."* Needs [`uv`](https://docs.astral.sh/uv/). Other MCP clients can run `uv run aso mcp` (stdio), or connect to `http://127.0.0.1:8766/mcp` while the dashboard runs. 19 tools, none of which write to App Store Connect. See [Local MCP server](docs/GUIDE.md#local-mcp-server).
+Then just ask: *"Which keywords should I work on next?"*, *"Audit my app in France"*, *"Track these 5 keywords in the US and Germany."* Needs [`uv`](https://docs.astral.sh/uv/). Other MCP clients can run `uv run aso mcp` (stdio), or connect to `http://127.0.0.1:8766/mcp` while the dashboard runs. 20 tools, none of which write to App Store Connect. See [Local MCP server](docs/GUIDE.md#local-mcp-server).
 
 ## 📚 Documentation
 

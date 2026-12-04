@@ -1,4 +1,5 @@
-"""Agent-facing MCP tools: opportunities, storefront overview, competitor names, stdio."""
+"""Agent-facing MCP tools: opportunities, storefront overview, competitor names, favorites,
+stdio."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from mcp.client.stdio import stdio_client
 from local_aso_tracker.database import run_migrations, session_scope
 from local_aso_tracker.models import KeywordPopularity, RankCheck, RankEstimate
 from local_aso_tracker.repositories.data import list_targets, seed_catalog, seed_targets
-from local_aso_tracker.services import mcp_actions, opportunities
+from local_aso_tracker.services import mcp_actions, mcp_queries, opportunities
 
 APP = 6771773264
 
@@ -111,6 +112,25 @@ def test_marking_an_untracked_keyword_is_refused(ranked: Path) -> None:
     assert marked["competitorName"] is False
 
 
+def test_a_favorite_is_listed_first_even_past_the_limit(ranked: Path) -> None:
+    quick, _big, top, _rival = _keywords()
+    before = mcp_queries.get_keyword_rankings(APP, "us", limit=1)
+    assert [item["keyword"] for item in before["rankings"]] == [top]  # type: ignore[index]
+    assert before["rankings"][0]["favorite"] is False  # type: ignore[index]
+
+    marked = mcp_actions.mark_favorite(APP, quick.upper())  # matched like any keyword
+    assert marked["favorite"] is True and marked["targets"] >= 1
+    after = mcp_queries.get_keyword_rankings(APP, "us", limit=1)
+    assert [item["keyword"] for item in after["rankings"]] == [quick]  # type: ignore[index]
+    assert after["rankings"][0]["favorite"] is True  # type: ignore[index]
+
+    mcp_actions.mark_favorite(APP, quick, favorite=False)
+    again = mcp_queries.get_keyword_rankings(APP, "us", limit=1)
+    assert again["rankings"][0]["keyword"] == top  # type: ignore[index]
+    with pytest.raises(ValueError, match="isn't tracked"):
+        mcp_actions.mark_favorite(APP, "not a tracked phrase")
+
+
 @pytest.mark.asyncio
 async def test_aso_mcp_serves_every_tool_over_stdio(ranked: Path) -> None:
     params = StdioServerParameters(
@@ -122,7 +142,7 @@ async def test_aso_mcp_serves_every_tool_over_stdio(ranked: Path) -> None:
         await client.initialize()
         tools = await client.list_tools()
         names = {tool.name for tool in tools.tools}
-        assert len(names) == 19
+        assert len(names) == 20
         assert {"get_opportunities", "start_audit", "mark_competitor_name"} <= names
         assert not any("push" in name for name in names)  # no App Store Connect writes
         result = await client.call_tool("get_storefront_overview", {"apple_app_id": APP})

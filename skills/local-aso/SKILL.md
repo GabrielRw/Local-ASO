@@ -38,9 +38,10 @@ Local ASO is the user's own App Store keyword tracker. Its data lives in SQLite 
 | Fresh ranks | `run_checks` (bounded to 50 searches per call; split bigger jobs) |
 | Fresh Apple popularity | `refresh_popularity` (only if Apple Ads is set up) |
 | A competitor's brand searched for | `mark_competitor_name`: it becomes an Apple Ads target only |
+| Keywords the user cares most about | `mark_favorite`: starred in every storefront, listed first in `get_keyword_rankings` |
 | A fastlane metadata folder | `export_fastlane` (writes locally, uploads nothing) |
 
-Actions (`add_*`, `run_checks`, `start_audit`, `mark_competitor_name`, `refresh_*`, `stop_tracking_keywords`, `export_fastlane`) change local data or call Apple's public API. Say what you're about to do before calling them, and batch keywords instead of calling once per keyword.
+Actions (`add_*`, `run_checks`, `start_audit`, `mark_competitor_name`, `mark_favorite`, `refresh_*`, `stop_tracking_keywords`, `export_fastlane`) change local data or call Apple's public API. Say what you're about to do before calling them, and batch keywords instead of calling once per keyword.
 
 ## Audits
 
